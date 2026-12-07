@@ -54,10 +54,11 @@ Keep all secrets in Render's environment settings. Do not add them to `render.ya
 ## 4. Deploy the frontend to Vercel
 
 1. Import the same GitHub repository as a Vercel project.
-2. Set **Root Directory** to `frontend`.
-3. Use the Vite defaults: install `npm install`, build `npm run build`, output directory `dist`.
-4. Confirm `frontend/vercel.json` points `/api/*` to the actual Render service hostname. No frontend API secret or CORS allow-list is needed: the rewrite keeps browser requests same-origin.
-5. Deploy and open the Vercel URL. For a custom domain, add it in Vercel and use HTTPS.
+2. Leave **Root Directory** at the repository root (`.`). The root `vercel.json` runs the Vite build in `frontend/` and publishes `frontend/dist`.
+3. Confirm `vercel.json` points `/api/*` to the actual Render service hostname. No frontend API secret or CORS allow-list is needed: the rewrite keeps browser requests same-origin.
+4. Deploy and open the Vercel URL. For a custom domain, add it in Vercel and use HTTPS.
+
+If you already set Vercel's **Root Directory** to `frontend`, either change it back to the repository root and use the root `vercel.json`, or keep `frontend` and use `frontend/vercel.json` with Vite's normal build settings. Do not set Vercel's root to `backend`.
 
 ## 5. Verify the deployment
 
@@ -70,3 +71,8 @@ Keep all secrets in Render's environment settings. Do not add them to `render.ya
 - Delete test documents and test accounts when validation is complete.
 
 The backend listens on Render's injected `PORT`. Production cookies are Secure and HttpOnly; the Vercel same-origin rewrite is required for the existing session and CSRF flow.
+
+## Troubleshooting
+
+- **Vercel shows `FUNCTION_INVOCATION_FAILED` at `/`:** check the deployment build logs. Use the repository root as Vercel's Root Directory so it reads the root `vercel.json`; redeploy after changing the setting. The page itself should be static and must not run a backend function.
+- **Vercel UI loads but API calls fail:** open `https://<your-render-service>.onrender.com/actuator/health` directly. It must return `{"status":"UP"}`. If it returns 503, confirm the Render service exists, has finished deploying, and has all required environment variables; a sleeping Free instance can take time to wake. Update the rewrite in `vercel.json` to match Render's actual public hostname, then redeploy Vercel.

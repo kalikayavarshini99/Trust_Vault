@@ -15,6 +15,7 @@ trustvault/
 ├── Dockerfile               builds the app image (React + Spring Boot in one JAR)
 ├── docker-compose.yml       the cloud setup: caddy + app + mysql
 ├── render.yaml              Render API service blueprint
+├── vercel.json              Vercel root build and API proxy configuration
 ├── backend/                 Spring Boot application
 │   └── src/main/resources/
 │       ├── application.yml        how the app behaves everywhere (no secrets)
