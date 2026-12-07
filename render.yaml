@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: trustvault-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_NAME
+        value: trustvault
+      - key: DB_APP_USER
+        value: tv_app
+      - key: DB_APP_HOST
+        value: "%"
+      - key: DB_APP_PASSWORD
+        sync: false
+      - key: DB_MIGRATOR_USER
+        value: tv_migrator
+      - key: DB_MIGRATOR_PASSWORD
+        sync: false
+      - key: DB_SSL_MODE
+        value: VERIFY_IDENTITY
+      - key: DB_ALLOW_PUBLIC_KEY_RETRIEVAL
+        value: "false"
+      - key: AUDIT_HMAC_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: AWS_REGION
+        value: ap-south-1
+      - key: S3_BUCKET
+        sync: false
+      - key: ANCHOR_S3_BUCKET
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xms128m -Xmx320m"

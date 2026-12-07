@@ -1,0 +1,34 @@
+# =====================================================================================
+#  Profile "prod": the cloud (EC2 + S3). You do not need to edit this file.
+#
+#  docker-compose.yml switches it on (SPRING_PROFILES_ACTIVE=prod). It only lists what is
+#  DIFFERENT from application.yml; everything else is inherited from there.
+#  The ${NAMES} come from the .env file on the EC2 instance (see .env.cloud.example).
+# =====================================================================================
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true            # the browser sends the session cookie over HTTPS only
+
+trustvault:
+  # Documents go to a private S3 bucket instead of a local folder. The app reaches S3 with
+  # the EC2 instance's IAM role, so there is no AWS access key anywhere.
+  storage:
+    type: s3
+    s3-bucket: ${S3_BUCKET}
+    s3-region: ${AWS_REGION}
+  # Audit chain checkpoints go to a second bucket with S3 Object Lock, so not even someone
+  # with full control of the server can rewrite the history without it being detected.
+  audit:
+    anchor-type: s3
+    anchor-s3-bucket: ${ANCHOR_S3_BUCKET}
+  security:
+    secure-cookies: true
+    trusted-proxy-hops: 1       # Caddy (HTTPS) sits in front of the app and sets X-Forwarded-For
+
+logging:
+  level:
+    root: INFO
+    SECURITY: INFO

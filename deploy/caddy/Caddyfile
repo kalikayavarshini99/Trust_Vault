@@ -1,0 +1,27 @@
+# TrustVault's front door: HTTPS for {$DOMAIN}, then everything is passed to the app.
+# {$DOMAIN} and {$ACME_EMAIL} come from .env through docker-compose.yml.
+#
+# Caddy does three things automatically here:
+#   - gets a Let's Encrypt certificate for the domain and renews it before it expires;
+#   - redirects every http:// request to https://;
+#   - replaces any X-Forwarded-For header a client sends with the client's real address,
+#     so nobody can fake their IP in the app's rate limiting and security log.
+
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	# The app accepts files up to 10 MB; refuse much larger bodies before they reach it.
+	request_body {
+		max_size 12MB
+	}
+
+	# Tell browsers to use only HTTPS for this site. The app cannot send this itself,
+	# because it only ever sees plain HTTP from Caddy.
+	header Strict-Transport-Security "max-age=31536000"
+
+	# Responses are streamed as the app writes them, so when access is revoked during a
+	# download, the app's every-1-MiB re-check stops it.
+	reverse_proxy app:8080
+}

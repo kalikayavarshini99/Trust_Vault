@@ -1,0 +1,106 @@
+# =====================================================================================
+#  TrustVault in the cloud: three containers on one EC2 instance.
+#
+#    caddy   the only container reachable from the internet (ports 80 and 443).
+#            Gets and renews a free Let's Encrypt HTTPS certificate for $DOMAIN by itself.
+#    app     the Spring Boot API + React UI. Reachable only by caddy.
+#    mysql   the database. Reachable only by app. Its data lives in a Docker volume,
+#            so it survives restarts, rebuilds and reboots.
+#
+#  Every ${NAME} comes from the .env file next to this one (template: .env.cloud.example).
+#  ${NAME:?message} means: refuse to start and print the message if NAME is missing.
+#
+#    Start or update:   docker compose up -d --build
+#    Status:            docker compose ps
+#    App logs:          docker compose logs -f app
+#    Stop:              docker compose down          (keeps the data)
+# =====================================================================================
+name: trustvault
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      # Lets tv_migrator create the append-only audit triggers while binary logging is on.
+      - --log-bin-trust-function-creators=1
+      # Saves a few hundred MB of memory, which matters on a 2 GB instance.
+      - --performance-schema=OFF
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_ROOT_HOST: localhost        # root can only log in from inside this container
+      MYSQL_DATABASE: trustvault
+      # Used once, on the very first start, by deploy/mysql-init/01-create-accounts.sh
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?Set DB_MIGRATOR_PASSWORD in .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./deploy/mysql-init:/docker-entrypoint-initdb.d:ro
+    networks: [database]
+    healthcheck:
+      # Healthy once MySQL accepts connections (after its first-start setup has finished).
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+
+  app:
+    build: .
+    image: trustvault-app:latest
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod      # turns on application-prod.yml (S3, HTTPS-only cookies)
+      DB_HOST: mysql                    # the mysql service above, on the private network
+      DB_APP_HOST: "%"                  # see the app_role comment in application.yml
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in .env}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?Set DB_MIGRATOR_PASSWORD in .env}
+      AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:?Set AUDIT_HMAC_KEY in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      AWS_REGION: ${AWS_REGION:?Set AWS_REGION in .env}
+      S3_BUCKET: ${S3_BUCKET:?Set S3_BUCKET in .env}
+      ANCHOR_S3_BUCKET: ${ANCHOR_S3_BUCKET:?Set ANCHOR_S3_BUCKET in .env}
+      JAVA_TOOL_OPTIONS: -Xms256m -Xmx512m   # fits next to MySQL on a 2 GB t3.small
+    # On "web" to reach S3 over the internet; on "database" to reach MySQL.
+    networks: [database, web]
+    # Hardening: the container cannot write to its own files, gain privileges or use
+    # any Linux capability. Only /tmp (uploads in progress) is writable, in memory.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"      # Let's Encrypt check and the redirect to https
+      - "443:443"    # the site
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data       # the certificate: kept across restarts
+      - caddy-config:/config
+    networks: [web]
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  # internal: no route to the internet at all. Only app and mysql are on it.
+  database:
+    internal: true
+  web: {}
+
+volumes:
+  mysql-data:
+  caddy-data:
+  caddy-config:

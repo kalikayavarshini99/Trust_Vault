@@ -1,0 +1,88 @@
+@import "tailwindcss";
+@import "@fontsource-variable/public-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+/*
+  TrustVault visual identity: a records office, not a SaaS dashboard.
+  Green-grey archival paper, navy ink, a seal green for granted access and a muted red for
+  revoked access. Public Sans (an institutional records face) for the interface; IBM Plex Mono
+  only for hash fingerprints and identifiers, which are genuinely code-like data.
+*/
+@theme {
+  --font-sans: "Public Sans Variable", "Public Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-paper: #f1f3ef;
+  --color-sheet: #ffffff;
+  --color-ink: #1b2a41;
+  --color-ink-soft: #4e5b6e;
+  --color-rule: #cdd3cc;
+  --color-seal: #2f6b4f;
+  --color-seal-tint: #e3eee7;
+  --color-revoked: #a4262c;
+  --color-revoked-tint: #f7e4e3;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-seal);
+  outline-offset: 2px;
+}
+
+/* The one orchestrated moment: the landing page's custody chain is written entry by entry. */
+@keyframes chain-entry {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.chain-entry-animated {
+  opacity: 0;
+  animation: chain-entry 420ms ease-out forwards;
+}
+
+/* Toasts slide up a few pixels as they appear. */
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.toast-enter {
+  animation: toast-enter 180ms ease-out;
+}
+
+/* Dialogs (delete, revoke) fade in over a dimmed page. */
+dialog[open] {
+  animation: toast-enter 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chain-entry-animated {
+    opacity: 1;
+    animation: none;
+  }
+  .toast-enter,
+  dialog[open] {
+    animation: none;
+  }
+}

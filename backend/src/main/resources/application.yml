@@ -1,0 +1,145 @@
+# =====================================================================================
+#  TrustVault settings: you do not need to edit this file.
+#
+#  How configuration works (the same on your laptop and in the cloud):
+#
+#    application.yml        this file: how the app behaves everywhere. Never holds secrets.
+#    application-prod.yml   only the settings that change in the cloud (S3, HTTPS cookies).
+#    .env                   YOUR values: passwords, keys, bucket names. The only file you edit.
+#
+#  Every ${NAME} below is read from .env (or from a real environment variable, which wins).
+#  A ${NAME} with no default must be set, otherwise the app stops at startup and the error
+#  names the missing variable. ${NAME:value} means "use value if NAME is not set".
+# =====================================================================================
+
+spring:
+  application:
+    name: trustvault
+
+  # Reads KEY=value lines from the .env file in the project folder. Both paths are tried, so
+  # it works whether you start the app from the project folder or from backend/.
+  # In the cloud there is no .env file inside the container: Docker passes the same names
+  # as real environment variables instead (see docker-compose.yml).
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+
+  # ---- Database: MySQL -----------------------------------------------------------------
+  # The running app logs in as tv_app, which may only read and write rows (it can never
+  # delete audit events, drop triggers or change tables).
+  # connectionTimeZone=UTC: every timestamp is stored in UTC, whatever your computer's time
+  # zone. The audit seal depends on reading back exactly the time that was written.
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:trustvault}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&sslMode=${DB_SSL_MODE:PREFERRED}&allowPublicKeyRetrieval=${DB_ALLOW_PUBLIC_KEY_RETRIEVAL:true}
+    username: ${DB_APP_USER:tv_app}
+    password: ${DB_APP_PASSWORD}
+    hikari:
+      maximum-pool-size: 15
+      # Locking reads always see the latest committed row; READ COMMITTED also avoids MySQL's
+      # gap locks on plain reads, so people viewing documents never block each other.
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+
+  # ---- Flyway: creates and upgrades the tables ------------------------------------------
+  # At startup Flyway runs every file in src/main/resources/db/migration that has not run
+  # yet (V1 tables, V2 session tables, V3 append-only triggers, V4 permissions for tv_app)
+  # and records it in the flyway_schema_history table, so each file runs exactly once.
+  # It logs in as tv_migrator, the account that owns the tables, and only for this step.
+  flyway:
+    user: ${DB_MIGRATOR_USER:tv_migrator}
+    password: ${DB_MIGRATOR_PASSWORD}
+    placeholders:
+      # Flyway writes this text wherever ${app_role} appears in V4__grant_app_user.sql, so
+      #   GRANT SELECT, INSERT, UPDATE ON users TO ${app_role};
+      # runs as
+      #   GRANT SELECT, INSERT, UPDATE ON users TO 'tv_app'@'localhost';
+      # On your laptop MySQL sees the app arrive from 'localhost'. In Docker the app is in
+      # another container, so docker-compose.yml sets DB_APP_HOST to '%' (any host on the
+      # private Docker network; MySQL's port is never opened to the internet).
+      app_role: "'${DB_APP_USER:tv_app}'@'${DB_APP_HOST:localhost}'"
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none   # Flyway owns the schema; Hibernate never changes tables
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        type:
+          preferred_uuid_jdbc_type: CHAR   # UUIDs are stored as CHAR(36) text in MySQL
+
+  # ---- Sessions: stored in MySQL, so a restart does not sign everyone out ---------------
+  session:
+    timeout: 30m
+    jdbc:
+      initialize-schema: never   # the tables come from Flyway (V2__spring_session.sql)
+
+  # ---- Uploads ---------------------------------------------------------------------------
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true   # a smuggled field such as "ownerId" is rejected, not ignored
+
+  mvc:
+    async:
+      request-timeout: 5m
+
+server:
+  port: ${PORT:8080}
+  servlet:
+    session:
+      cookie:
+        name: TVSESSION
+        http-only: true
+        secure: false    # local development runs on plain http; application-prod.yml sets true
+        same-site: lax
+  tomcat:
+    max-swallow-size: 20MB   # an oversized upload gets a clean 413 instead of a reset connection
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health      # only /actuator/health is public, and it shows no details
+  endpoint:
+    health:
+      show-details: never
+
+# ---- TrustVault's own settings ------------------------------------------------------------
+trustvault:
+  storage:
+    type: local                       # local: files in a folder on this computer; prod: s3
+    local-dir: ./data/documents
+    max-upload-bytes: 10485760        # 10 MB
+  audit:
+    # Seals every audit event (HMAC-SHA256). Base64 of at least 32 random bytes.
+    # Create one with:  openssl rand -base64 32     Never change it once events exist.
+    hmac-key: ${AUDIT_HMAC_KEY}
+    anchor-type: local                # where chain checkpoints go: local folder; prod: S3 Object Lock
+    anchor-local-dir: ./data/audit-anchor
+    checkpoints-enabled: true
+  security:
+    secure-cookies: false             # application-prod.yml sets true
+    trusted-proxy-hops: 0             # no proxy on your laptop; prod has one (Caddy)
+    max-login-failures-per-email: 5
+    max-login-failures-per-ip: 20
+    login-failure-window: 15m
+  # The first administrator, created once at startup if no account uses this email yet.
+  admin:
+    email: ${ADMIN_EMAIL}
+    password: ${ADMIN_PASSWORD}
+    name: ${ADMIN_NAME:Administrator}
+  content:
+    recheck-bytes: 1048576            # a running download re-checks access every 1 MiB
+
+logging:
+  level:
+    SECURITY: INFO

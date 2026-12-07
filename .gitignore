@@ -1,0 +1,25 @@
+# Build output
+backend/target/
+frontend/node_modules/
+frontend/node_modules.stale/
+frontend/dist/
+
+# Local data written by the app in development (uploaded files, audit anchors)
+backend/data/
+data/
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.local.example
+!.env.cloud.example
+*.pem
+*.key
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.tsbuildinfo

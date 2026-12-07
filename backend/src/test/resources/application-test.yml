@@ -1,0 +1,16 @@
+# Integration-test settings. The datasource, Flyway account and storage folders are supplied by
+# IntegrationTestBase (your local MySQL server, database trustvault_test, temporary folders).
+trustvault:
+  audit:
+    hmac-key: dGVzdC1vbmx5LWhtYWMta2V5LWZvci1pbnRlZ3JhdGlvbi10ZXN0cw==
+    checkpoints-enabled: false   # tests publish checkpoints explicitly
+  content:
+    recheck-bytes: 65536         # re-check access every 64 KiB so mid-stream revocation is testable
+  admin:
+    email: admin@test.local
+    password: AdminTestPass!2026
+    name: Test Admin
+
+logging:
+  level:
+    SECURITY: WARN

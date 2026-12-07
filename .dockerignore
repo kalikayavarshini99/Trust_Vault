@@ -1,0 +1,12 @@
+# Allow-list: the image build sees ONLY the files below. Secrets (.env, *.pem), local data,
+# node_modules and build output can never end up inside the image.
+*
+!backend/pom.xml
+!backend/src/main/**
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/public/**
+!frontend/src/**

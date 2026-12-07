@@ -1,0 +1,7 @@
+# Shell scripts and container files must keep Unix line endings, even when edited on Windows,
+# or they fail inside Linux with "bad interpreter" / "\r: command not found".
+*.sh              text eol=lf
+Dockerfile        text eol=lf
+docker-compose.yml text eol=lf
+Caddyfile         text eol=lf
+.env*             text eol=lf

@@ -1,0 +1,24 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DocumentObjects",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::DOCS_BUCKET/docs/*"
+    },
+    {
+      "Sid": "AuditCheckpointsWriteAndRead",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject"],
+      "Resource": "arn:aws:s3:::ANCHOR_BUCKET/checkpoints/*"
+    },
+    {
+      "Sid": "AuditCheckpointsList",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::ANCHOR_BUCKET",
+      "Condition": { "StringLike": { "s3:prefix": "checkpoints/*" } }
+    }
+  ]
+}
